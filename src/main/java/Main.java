@@ -1,8 +1,11 @@
 import java.util.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 public class Main {
 
-    public static void main(String[] args) throws InterruptedException {
+    public static void main(String[] args) throws InterruptedException, ExecutionException {
         String[] texts = new String[25];
         for (int i = 0; i < texts.length; i++) {
             texts[i] = generateText("aab", 30_000);
@@ -11,9 +14,10 @@ public class Main {
 
         long startTs = System.currentTimeMillis(); // start time
 
-        List<Thread> threads = new ArrayList<>();
+
+        List<FutureTask<Integer>> tasks = new ArrayList<>();
         for (String text : texts) {
-            Thread thread = new Thread(() -> {
+            Callable<Integer> callableObj = () -> {
                 int maxSize = 0;
                 for (int i = 0; i < text.length(); i++) {
                     for (int j = 0; j < text.length(); j++) {
@@ -33,17 +37,24 @@ public class Main {
                     }
                 }
                 System.out.println(text.substring(0, 100) + " -> " + maxSize);
-            });
-            threads.add(thread);
-            thread.start();
+                return maxSize;
+            };
+
+            FutureTask<Integer> intFutureTask = new FutureTask<>(callableObj);
+            tasks.add(intFutureTask);
+            new Thread(intFutureTask).start();
+
         }
 
-        for (Thread thread : threads) {
-            thread.join();
+        int maxInterval = 0;
+        for (FutureTask<Integer> task : tasks) {
+            Integer resultOfTask = task.get();
+            maxInterval = resultOfTask > maxInterval ? resultOfTask : maxInterval;
         }
 
         long endTs = System.currentTimeMillis(); // end time
         System.out.println("Time: " + (endTs - startTs) + "ms");
+        System.out.println("Max interval: " + maxInterval);
     }
 
     public static String generateText(String letters, int length) {
